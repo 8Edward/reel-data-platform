@@ -16,6 +16,7 @@ class TMDBAuthError(Exception):
 
 
 def make_session(token: str) -> requests.Session:
+    """Return a session with the TMDB token header and retries for transient errors."""
     retry = Retry(
         total=5,
         backoff_factor=0.5,
@@ -34,6 +35,7 @@ def make_session(token: str) -> requests.Session:
 
 
 def discover_movies(session, date_from, date_to):
+    """Yield movies released between date_from and date_to, walking all result pages."""
     for page in count(1):
         r = session.get(
             f"{BASE}/discover/movie",
