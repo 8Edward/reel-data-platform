@@ -11,6 +11,7 @@ EXPECTED_HEADER = ["userId", "movieId", "rating", "timestamp"]
 ALLOWED_RATINGS = {0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0}
 BATCH_SIZE = 50_000
 RATINGS_FILE = "ratings.csv"
+MOVIES_DDL_FILE = Path(__file__).resolve().parents[3] / "sql" / "raw" / "movies.sql"
 DDL_FILE = Path(__file__).resolve().parents[3] / "sql" / "raw" / "ratings.sql"
 
 
@@ -80,3 +81,30 @@ def load_ratings(conn, path, limit=None):
     if stats["bad"]:
         log.warning("%s bad rows skipped", stats["bad"])
     return loaded, stats
+
+
+def load_csv(conn, path, table, columns):
+    """Replace table contents with rows from a CSV file and return the row count."""
+    conn.execute(f"TRUNCATE {table}")
+    cols = ", ".join(columns)
+    with conn.cursor() as cur:
+        with cur.copy(
+            f"COPY {table} ({cols}) FROM STDIN WITH (FORMAT csv, HEADER true)"
+        ) as copy:
+            with open(path, "rb") as f:
+                while chunk := f.read(1024 * 1024):
+                    copy.write(chunk)
+    return conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+
+
+def load_movies(conn, movielens_dir):
+    """Load movies.csv and links.csv into raw.movies and raw.links."""
+    run_sql_file(conn, MOVIES_DDL_FILE)
+    d = Path(movielens_dir)
+    movies = load_csv(
+        conn, d / "movies.csv", "raw.movies", ["movie_id", "title", "genres"]
+    )
+    links = load_csv(
+        conn, d / "links.csv", "raw.links", ["movie_id", "imdb_id", "tmdb_id"]
+    )
+    return {"movies": movies, "links": links}

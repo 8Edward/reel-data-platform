@@ -8,7 +8,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from reel.db import connect
-from reel.load.movielens import RATINGS_FILE, load_ratings
+from reel.load.movielens import RATINGS_FILE, load_movies, load_ratings
 
 log = logging.getLogger(__name__)
 
@@ -20,7 +20,7 @@ def main():
         datefmt="%Y-%m-%d %H:%M:%S",
     )
     parser = argparse.ArgumentParser(prog="reel.load")
-    parser.add_argument("source", choices=["movielens"])
+    parser.add_argument("source", choices=["movielens", "movies"])
     parser.add_argument("--limit", type=int, default=None)
     args = parser.parse_args()
     load_dotenv()
@@ -35,6 +35,13 @@ def main():
         with connect() as conn:
             loaded, stats = load_ratings(conn, path, args.limit)
         log.info("loaded %s rows, stats: %s", loaded, stats)
+        log.info("finished in %.1f s", time.perf_counter() - t0)
+        return 0
+    if args.source == "movies":
+        t0 = time.perf_counter()
+        with connect() as conn:
+            counts = load_movies(conn, os.environ["MOVIELENS_DIR"])
+        log.info("loaded rows: %s", counts)
         log.info("finished in %.1f s", time.perf_counter() - t0)
         return 0
     log.error("unknown source: %s", args.source)
